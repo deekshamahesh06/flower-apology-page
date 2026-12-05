@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>3D White Roses and Lilies</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 35%, rgba(120, 145, 180, 0.16), transparent 28%),
+        radial-gradient(circle at center, #1b2234 0%, #090b10 100%);
+    }
+    #sorry-message {
+      position: absolute;
+      left: 50%;
+      bottom: 28px;
+      transform: translateX(-50%);
+      text-align: center;
+      color: #fff;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(24px, 3vw, 42px);
+      font-weight: 400;
+      letter-spacing: 0.04em;
+      text-shadow: 0 2px 18px rgba(255, 255, 255, 0.45);
+      white-space: nowrap;
+      z-index: 2;
+      pointer-events: none;
+    }
+    #sorry-message span {
+      display: block;
+      margin-top: 8px;
+      color: rgba(255, 255, 255, 0.72);
+      font-family: sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+  </style>
+</head>
+<body>
+  <div id="sorry-message">
+    I'm sorry
+    <span>Drag to rotate • Scroll to zoom</span>
+  </div>
+
+  <!-- Import Three.js and OrbitControls -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // 1. Scene, Camera, Renderer
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 5, 11);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(0, 1.5, 0);
+
+    // 2. Lighting (Crucial for 3D depth on white petals)
+    const ambientLight = new THREE.AmbientLight(0xdde6ff, 0.7);
+    scene.add(ambientLight);
+
+    const mainLight = new THREE.DirectionalLight(0xfff8eb, 1.8);
+    mainLight.position.set(5, 10, 7);
+    mainLight.castShadow = true;
+    scene.add(mainLight);
+
+    const rimLight = new THREE.DirectionalLight(0x88ccff, 0.8);
+    rimLight.position.set(-6, 4, -6);
+    scene.add(rimLight);
+
+    const hemisphereLight = new THREE.HemisphereLight(0xddeeff, 0x18301b, 0.55);
+    scene.add(hemisphereLight);
+
+    // 3. Materials
+    const whitePetalMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.28,
+      metalness: 0.02,
+      side: THREE.DoubleSide
+    });
+
+    const creamCenterMat = new THREE.MeshStandardMaterial({
+      color: 0xfff3d1,
+      roughness: 0.32,
+      side: THREE.DoubleSide
+    });
+
+    const stemMat = new THREE.MeshStandardMaterial({
+      color: 0x2d5a27,
+      roughness: 0.6
+    });
+
+    const antherMat = new THREE.MeshStandardMaterial({
+      color: 0xd97724,
+      roughness: 0.5
+    });
+
+    // Helper: Create a curved 3D petal geometry
+    function createPetalGeometry(width, height, curl) {
+      const geo = new THREE.PlaneGeometry(width, height, 18, 22);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        let x = pos.getX(i);
+        let y = pos.getY(i) + height / 2; // Shift pivot to base
+        let normY = y / height;
+        let normX = x / (width / 2);
+
+        // Taper shape into a petal silhouette
+        let taper = Math.pow(Math.sin(normY * Math.PI), 0.82);
+        x *= (0.12 + 0.96 * taper);
+        x += Math.sin(normY * Math.PI * 2) * normX * 0.018;
+
+        // Cupping & backward curl for 3D realism
+        let z = Math.sin(normY * Math.PI) * curl * 0.72;
+        z -= Math.pow(normX, 2) * 0.38 * taper;
+        if (normY > 0.7) {
+          z -= Math.pow((normY - 0.7) * 3.2, 2) * curl * 0.58;
+        }
+        z += Math.sin(normY * Math.PI * 5 + normX * 2) * 0.012;
+
+        if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+          continue;
+        }
+        pos.setXYZ(i, x, y, z);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    // 4. Build a 3D White Rose
+    function createWhiteRose() {
+      const group = new THREE.Group();
+      const petalCount = 38;
+      const goldenAngle = 137.5 * (Math.PI / 180);
+
+      for (let i = 0; i < petalCount; i++) {
+        const progress = i / petalCount;
+        const size = 0.38 + progress * 0.82;
+        const curl = 0.14 + progress * 0.72;
+        const geo = createPetalGeometry(size, size * 1.15, curl);
+        const mat = i < 8 ? creamCenterMat : whitePetalMat;
+        const petal = new THREE.Mesh(geo, mat);
+        petal.castShadow = true;
+        petal.receiveShadow = true;
+
+        const angle = i * goldenAngle;
+        const radius = 0.02 + progress * 0.38;
+        const tilt = 0.05 + progress * 1.12;
+
+        const holder = new THREE.Group();
+        holder.rotation.y = angle;
+        petal.position.set(0, -progress * 0.11, radius);
+        petal.rotation.x = tilt;
+
+        holder.add(petal);
+        group.add(holder);
+      }
+
+      for (let i = 0; i < 5; i++) {
+        const sepalGeo = new THREE.ConeGeometry(0.16, 0.75, 5);
+        sepalGeo.translate(0, 0.28, 0);
+        const sepal = new THREE.Mesh(sepalGeo, stemMat);
+        sepal.rotation.y = (i * Math.PI * 2) / 5;
+        sepal.rotation.x = 1.25;
+        sepal.position.z = 0.18;
+        sepal.castShadow = true;
+        group.add(sepal);
+      }
+      return group;
+    }
+
+    // 5. Build a 3D White Lily
+    function createWhiteLily() {
+      const group = new THREE.Group();
+      const petalGeo = createPetalGeometry(0.85, 2.1, 0.85);
+
+      // 6 Long Sweeping Petals (3 inner, 3 outer)
+      for (let i = 0; i < 6; i++) {
+        const holder = new THREE.Group();
+        holder.rotation.y = (i * Math.PI) / 3;
+
+        const petal = new THREE.Mesh(petalGeo, whitePetalMat);
+        petal.rotation.x = (i % 2 === 0) ? 0.95 : 1.15;
+        petal.position.z = 0.08;
+        petal.castShadow = true;
+        petal.receiveShadow = true;
+
+        holder.add(petal);
+        group.add(holder);
+      }
+
+      const pollenGeo = new THREE.SphereGeometry(0.018, 6, 6);
+      for (let i = 0; i < 48; i++) {
+        const pollen = new THREE.Mesh(pollenGeo, antherMat);
+        const angle = (i / 48) * Math.PI * 2;
+        const radius = 0.08 + (i % 5) * 0.018;
+        pollen.position.set(Math.cos(angle) * radius, 0.16 + (i % 7) * 0.025, Math.sin(angle) * radius);
+        group.add(pollen);
+      }
+
+      // 6 Stamens with Orange Pollen Tips
+      const filamentGeo = new THREE.CylinderGeometry(0.015, 0.02, 1.2, 6);
+      filamentGeo.translate(0, 0.6, 0);
+      const antherGeo = new THREE.CapsuleGeometry(0.04, 0.14, 4, 8);
+
+      for (let i = 0; i < 6; i++) {
+        const stamen = new THREE.Group();
+        stamen.rotation.y = (i * Math.PI) / 3 + 0.25;
+        stamen.rotation.x = 0.35;
+
+        const stalk = new THREE.Mesh(filamentGeo, creamCenterMat);
+        const tip = new THREE.Mesh(antherGeo, antherMat);
+        tip.position.y = 1.2;
+        tip.rotation.z = Math.PI / 3;
+
+        stamen.add(stalk, tip);
+        group.add(stamen);
+      }
+
+      return group;
+    }
+
+    // 6. Add Stem Helper
+    function addStem(flower, x, y, z, rotX, rotZ, height) {
+      const container = new THREE.Group();
+      container.position.set(x, y, z);
+      container.rotation.set(rotX, 0, rotZ);
+
+      flower.position.y = height;
+      container.add(flower);
+
+      const stemGeo = new THREE.CylinderGeometry(0.05, 0.07, height, 8);
+      stemGeo.translate(0, height / 2, 0);
+      const stem = new THREE.Mesh(stemGeo, stemMat);
+      container.add(stem);
+
+      scene.add(container);
+      return container;
+    }
+
+    // 7. Arrange the Bouquet
+    const flowers = [
+      addStem(createWhiteRose(), -1.1, -1.5,  0.4,  0.25,  0.22, 3.6),
+      addStem(createWhiteRose(),  1.2, -1.5,  0.2,  0.20, -0.25, 3.4),
+      addStem(createWhiteRose(),  0.1, -1.5, -0.9, -0.22, -0.05, 3.8),
+      addStem(createWhiteRose(), -1.8, -1.5, -0.2,  0.18,  0.32, 3.5),
+      addStem(createWhiteRose(),  1.8, -1.5, -0.3, -0.12, -0.34, 3.7),
+      addStem(createWhiteRose(), -0.7, -1.5, -1.2, -0.28,  0.12, 3.9),
+      addStem(createWhiteLily(), -0.3, -1.5,  0.6,  0.35,  0.08, 4.1),
+      addStem(createWhiteLily(),  0.9, -1.5, -0.5, -0.18, -0.20, 4.3),
+      addStem(createWhiteLily(), -1.5, -1.5,  0.7,  0.22,  0.28, 4.0),
+      addStem(createWhiteLily(),  1.5, -1.5,  0.8,  0.10, -0.30, 4.2)
+    ];
+
+    // 8. Gentle Floating / Breeze Animation Loop
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      flowers.forEach((f, idx) => {
+        f.rotation.z += Math.sin(t * 1.2 + idx) * 0.0008;
+        f.rotation.x += Math.cos(t * 1.0 + idx) * 0.0008;
+      });
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>
